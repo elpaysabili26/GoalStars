@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<title>Goal Stars</title>
+<style>
+  body { margin: 0; background: #4CAF50; font-family: sans-serif; text-align: center; }
+  canvas { display: block; margin: auto; background: #2E7D32; border: 2px solid white; }
+  #menu, #gameInfo { color: white; margin: 10px; font-size: 18px; }
+  button { margin: 5px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>Goal Stars</h1>
+  <p>Mini Turnir və Penaltı Oyununa xoş gəlmisiniz!</p>
+  <button onclick="startGame()">Turnir Başlat</button>
+  <button onclick="startPenalty()">Penaltı Rejimi</button>
+</div>
+
+<div id="gameInfo" style="display:none;">
+  <p id="score"></p>
+  <button onclick="backToMenu()">Menuya Qayıt</button>
+</div>
+
+<canvas id="gameCanvas" width="800" height="500" style="display:none;"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let player = { x: 100, y: 250, width: 20, height: 40, color: 'blue', speed: 5 };
+let opponent = { x: 680, y: 250, width: 20, height: 40, color: 'red', speed: 4 };
+let ball = { x: 400, y: 250, radius: 10, color: 'white', vx: 4, vy: 2 };
+
+let playerScore = 0;
+let opponentScore = 0;
+let keys = {};
+let gameMode = ''; // 'turnir' ya da 'penalty'
+
+document.addEventListener('keydown', (e) => keys[e.key] = true);
+document.addEventListener('keyup', (e) => keys[e.key] = false);
+
+function startGame() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('gameCanvas').style.display = 'block';
+  document.getElementById('gameInfo').style.display = 'block';
+  gameMode = 'turnir';
+  resetScores();
+  gameLoop();
+}
+
+function startPenalty() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('gameCanvas').style.display = 'block';
+  document.getElementById('gameInfo').style.display = 'block';
+  gameMode = 'penalty';
+  resetScores();
+  resetBall();
+  gameLoop();
+}
+
+function backToMenu() {
+  document.getElementById('menu').style.display = 'block';
+  document.getElementById('gameCanvas').style.display = 'none';
+  document.getElementById('gameInfo').style.display = 'none';
+}
+
+function resetScores() {
+  playerScore = 0;
+  opponentScore = 0;
+  updateScore();
+}
+
+function updateScore() {
+  document.getElementById('score').innerText = `Sən: ${playerScore}  |  Rəqib: ${opponentScore}`;
+}
+
+function movePlayer() {
+  if (keys['ArrowUp'] && player.y > 0) player.y -= player.speed;
+  if (keys['ArrowDown'] && player.y + player.height < canvas.height) player.y += player.speed;
+  if (keys['ArrowLeft'] && player.x > 0) player.x -= player.speed;
+  if (keys['ArrowRight'] && player.x + player.width < canvas.width) player.x += player.speed;
+}
+
+function moveOpponent() {
+  if (opponent.y + opponent.height/2 < ball.y) opponent.y += opponent.speed;
+  if (opponent.y + opponent.height/2 > ball.y) opponent.y -= opponent.speed;
+}
+
+function moveBall() {
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) ball.vy *= -1;
+
+  if (ball.x - ball.radius < player.x + player.width &&
+      ball.x + ball.radius > player.x &&
+      ball.y + ball.radius > player.y &&
+      ball.y - ball.radius < player.y + player.height) {
+        ball.vx *= -1;
+        ball.x = player.x + player.width + ball.radius;
+  }
+
+  if (ball.x - ball.radius < opponent.x + opponent.width &&
+      ball.x + ball.radius > opponent.x &&
+      ball.y + ball.radius > opponent.y &&
+      ball.y - ball.radius < opponent.y + opponent.height) {
+        ball.vx *= -1;
+        ball.x = opponent.x - ball.radius;
+  }
+
+  if (ball.x < 0) { opponentScore++; updateScore(); resetBall(); checkWinner(); }
+  if (ball.x > canvas.width) { playerScore++; updateScore(); resetBall(); checkWinner(); }
+}
+
+function resetBall() {
+  ball.x = 400;
+  ball.y = 250;
+  ball.vx = 4 * (Math.random() > 0.5 ? 1 : -1);
+  ball.vy = 2 * (Math.random() > 0.5 ? 1 : -1);
+}
+
+function checkWinner() {
+  if (gameMode === 'turnir' && (playerScore >= 5 || opponentScore >= 5)) {
+    alert(playerScore > opponentScore ? "Sən qalib gəldin! 🏆" : "Rəqib qalib gəldi 😢");
+    backToMenu();
+  }
+  if (gameMode === 'penalty' && (playerScore >= 3 || opponentScore >= 3)) {
+    alert(playerScore > opponentScore ? "Penaltıda sən qalib gəldin! ⚽" : "Rəqib penaltda qalib oldu 😢");
+    backToMenu();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Sahə
+  ctx.fillStyle = '#388E3C';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Xəttlər
+  ctx.strokeStyle = 'white';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0,0,canvas.width,canvas.height);
+  ctx.beginPath();
+  ctx.moveTo(canvas.width/2,0);
+  ctx.lineTo(canvas.width/2,canvas.height);
+  ctx.stroke();
+
+  // Qapılar
+  ctx.fillStyle = 'yellow';
+  ctx.fillRect(0, canvas.height/2 - 50, 10, 100);
+  ctx.fillRect(canvas.width-10, canvas.height/2 - 50, 10, 100);
+
+  // Oyunçular
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  ctx.fillStyle = opponent.color;
+  ctx.fillRect(opponent.x, opponent.y, opponent.width, opponent.height);
+
+  // Top
+  ctx.fillStyle = ball.color;
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function gameLoop() {
+  movePlayer();
+  moveOpponent();
+  moveBall();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+</script>
+
+</body>
+</html>
